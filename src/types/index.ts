@@ -148,6 +148,8 @@ export interface EditorTab {
   dirty: boolean;
 }
 
+export type GraphicsQuality = 'performance' | 'balanced' | 'high';
+
 export interface AppSettings {
   defaultRoot: string;
   animationQuality: 'full' | 'reduced' | 'static' | 'off';
@@ -159,6 +161,13 @@ export interface AppSettings {
   terminalShell: string;
   showHiddenFiles: boolean;
   searchExclusions: string[];
+  // Performance
+  graphicsQuality: GraphicsQuality;
+  cloudEnabled: boolean;
+  reducedMotion: boolean;
+  pauseBackgroundWhenHidden: boolean;
+  optimizeForIntegratedGpu: boolean;
+  renderResolution: number; // 0.75, 1, 1.25, 1.5
 }
 
 export interface CommandItem {

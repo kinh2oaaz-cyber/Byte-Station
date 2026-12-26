@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { LazyMotion, domAnimation, MotionConfig } from 'motion/react';
 import { WorkstationLayout } from '@/layouts/WorkstationLayout';
 import { CommandPalette } from '@/components/CommandPalette';
-import GradientASCII from '@/components/GradientASCII';
+import { Suspense, lazy } from 'react';
+const GradientASCII = lazy(() => import('@/components/GradientASCII'));
 import { useAppStore } from '@/stores/appStore';
 import { BootScreen } from '@/components/BootScreen';
 import { WorkspacePickerScreen } from '@/components/WorkspacePickerScreen';
@@ -24,7 +25,7 @@ export function App() {
   const [booting, setBooting] = useState(true);
 
   useEffect(() => {
-    const t = window.setTimeout(() => setBooting(false), 1800);
+    const t = window.setTimeout(() => setBooting(false), 900);
     return () => window.clearTimeout(t);
   }, []);
 
@@ -83,37 +84,52 @@ export function App() {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
     document.body.dataset.theme = dark ? 'dark' : 'light';
   }, [dark]);
-  const showBackground = settings.animationQuality !== 'off';
+  const perf = settings.graphicsQuality;
+  const integrated = settings.optimizeForIntegratedGpu;
+  const low = perf === 'performance' || integrated;
+  const showBackground = settings.cloudEnabled && settings.animationQuality !== 'off';
+  const motionMode = settings.reducedMotion ? 'always' : 'user';
+  const baseDpr = perf === 'performance' ? 1 : perf === 'balanced' ? (integrated ? 1 : 1.25) : 1.5;
+  const bgDpr = Math.min(baseDpr, settings.renderResolution || 1);
+  const bgFps = perf === 'performance' ? 24 : perf === 'balanced' ? 30 : 45;
+  const bgCell = perf === 'performance' ? 24 : perf === 'balanced' ? 20 : 18;
+  const bgInteractive = settings.animationQuality === 'full' && !settings.reducedMotion && perf !== 'performance';
 
   return (
     <LazyMotion features={domAnimation}>
-      <MotionConfig reducedMotion="user">
+      <MotionConfig reducedMotion={motionMode}>
         <div className={`relative h-full w-full overflow-hidden ${dark ? 'bg-[#141d2f]' : 'bg-[#eef4ff]'}`}>
           <div className="absolute inset-0 z-0">
             {showBackground ? (
+              <Suspense fallback={<div className={`h-full w-full bg-gradient-to-b ${dark ? 'from-[#121b2b] via-[#18243a] to-[#1a1a2d]' : 'from-[#f4f8ff] via-[#eef4ff] to-[#e8efff]'}`} />}>
               <GradientASCII
                 colors={dark ? ['#1e2b45', '#3a5f8f', '#6b7fd6', '#9bbcff'] : ['#dbeafe', '#f8fbff', '#c7d2fe', '#93c5fd']}
                 shape="horizon"
                 characters=" =+xX0S8#@"
-                cellSize={18}
-                density={0.8}
-                glyphOpacity={dark ? 0.55 : 0.75}
-                glow={dark ? 0.12 : 0.18}
-                depthOfField={0.15}
-                flicker={0.12}
+                cellSize={bgCell}
+                density={perf === 'performance' ? 0.65 : 0.8}
+                glyphOpacity={dark ? 0.5 : 0.72}
+                glow={perf === 'high' ? (dark ? 0.12 : 0.18) : 0.08}
+                depthOfField={perf === 'high' ? 0.15 : 0.08}
+                flicker={perf === 'performance' ? 0 : 0.1}
                 softness={0.6}
                 scale={1.05}
-                flow={0.35}
-                speed={settings.animationQuality === 'reduced' || settings.animationQuality === 'static' ? 0.2 : 0.7}
+                flow={perf === 'performance' ? 0.18 : 0.3}
+                speed={settings.animationQuality === 'reduced' || settings.animationQuality === 'static' || perf === 'performance' ? 0.2 : 0.55}
                 gradientOpacity={dark ? 0.55 : 0.85}
-                grain={0.06}
+                grain={perf === 'high' ? 0.06 : 0}
                 variation={2}
-                mouseInteraction={settings.animationQuality === 'full'}
-                scrambleRadius={0.1}
-                clickEffect={settings.animationQuality === 'full' ? 'wave' : 'none'}
-                intro={settings.animationQuality !== 'static'}
+                mouseInteraction={bgInteractive}
+                scrambleRadius={0.08}
+                clickEffect={bgInteractive ? 'wave' : 'none'}
+                intro={settings.animationQuality !== 'static' && perf !== 'performance'}
                 lightMode={!dark}
+                maxDpr={bgDpr}
+                maxFps={bgFps}
+                pauseWhenHidden={settings.pauseBackgroundWhenHidden}
+                reducedMotion={settings.reducedMotion}
               />
+              </Suspense>
             ) : (
               <div className={`h-full w-full bg-gradient-to-b ${dark ? 'from-[#121b2b] via-[#18243a] to-[#1a1a2d]' : 'from-[#f4f8ff] via-[#eef4ff] to-[#e8efff]'}`} />
             )}
@@ -122,7 +138,7 @@ export function App() {
             {workspaceReady && !activeRoot ? <WorkspacePickerScreen /> : <WorkstationLayout />}
           </div>
           <CommandPalette />
-          <BootScreen show={booting} />
+          <BootScreen show={booting} onDismiss={() => setBooting(false)} />
         </div>
       </MotionConfig>
     </LazyMotion>

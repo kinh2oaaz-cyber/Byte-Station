@@ -90,7 +90,15 @@ export function SettingsModule() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <label className="block">
-                <span className="block text-xs font-medium text-ink-secondary mb-1.5">Background / 3D quality</span>
+                <span className="block text-xs font-medium text-ink-secondary mb-1.5">Graphics quality</span>
+                <select className="glass-input w-full" value={settings.graphicsQuality} onChange={(e) => update({ graphicsQuality: e.target.value as typeof settings.graphicsQuality })}>
+                  <option value="performance">Performance (recommended for integrated GPU)</option>
+                  <option value="balanced">Balanced</option>
+                  <option value="high">High</option>
+                </select>
+              </label>
+              <label className="block">
+                <span className="block text-xs font-medium text-ink-secondary mb-1.5">Background animation</span>
                 <select className="glass-input w-full" value={settings.animationQuality} onChange={(e) => update({ animationQuality: e.target.value as typeof settings.animationQuality })}>
                   <option value="full">Full (animated, interactive)</option>
                   <option value="reduced">Reduced (lighter motion)</option>
@@ -98,13 +106,23 @@ export function SettingsModule() {
                   <option value="off">Off (gradient only)</option>
                 </select>
               </label>
-              <div className="rounded-2xl border border-white/25 bg-white/10 p-4">
-                <div className="text-xs font-medium text-ink-secondary mb-1">Visual style</div>
-                <div className="text-sm text-ink">Cloud Glass</div>
-                <div className="text-[11px] text-ink-muted mt-1">Translucent panels, blur, soft depth, icy blue/lavender accents.</div>
-              </div>
             </div>
-            <p className="text-xs text-ink-muted">Use Reduced or Off on integrated graphics for maximum responsiveness.</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 rounded-2xl border border-white/25 bg-white/10 p-4">
+              <label className="flex items-center gap-3 text-sm text-ink"><input type="checkbox" checked={settings.cloudEnabled} onChange={(e) => update({ cloudEnabled: e.target.checked })} />Cloud environment enabled</label>
+              <label className="flex items-center gap-3 text-sm text-ink"><input type="checkbox" checked={settings.reducedMotion} onChange={(e) => update({ reducedMotion: e.target.checked })} />Reduced motion</label>
+              <label className="flex items-center gap-3 text-sm text-ink"><input type="checkbox" checked={settings.pauseBackgroundWhenHidden} onChange={(e) => update({ pauseBackgroundWhenHidden: e.target.checked })} />Pause background when hidden</label>
+              <label className="flex items-center gap-3 text-sm text-ink"><input type="checkbox" checked={settings.optimizeForIntegratedGpu} onChange={(e) => update({ optimizeForIntegratedGpu: e.target.checked })} />Optimize for integrated graphics</label>
+            </div>
+            <label className="block">
+              <span className="block text-xs font-medium text-ink-secondary mb-1.5">Render resolution scale</span>
+              <select className="glass-input w-full md:w-64" value={String(settings.renderResolution)} onChange={(e) => update({ renderResolution: Number(e.target.value) })}>
+                <option value="0.75">75% (fastest)</option>
+                <option value="1">100% (default)</option>
+                <option value="1.25">125%</option>
+                <option value="1.5">150% (high GPU cost)</option>
+              </select>
+            </label>
+            <p className="text-xs text-ink-muted">Performance defaults are tuned for ordinary Windows laptops (integrated graphics). Cloud Glass visuals remain active; quality controls reduce GPU load.</p>
           </section>
 
           <section className="glass-panel rounded-3xl p-5 space-y-4">

@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
@@ -13,11 +13,20 @@ import { terminalService, type ShellInfo } from '@/services/terminalService';
 interface TermTab { id: string; title: string; shell: string; cwd: string; sessionId: string | null; status: 'starting'|'running'|'exited'|'error'; pane: 'left'|'right'; }
 interface Runtime { term: Terminal; fit: FitAddon; search: SearchAddon; container: HTMLDivElement; disposers: (() => void)[]; }
 
+// module-level persistence so switching modules doesn't kill running terminals
+const RUNTIMES = new Map<string, Runtime>();
+let TABS: TermTab[] = [];
+let ACTIVE_LEFT: string | null = null;
+let ACTIVE_RIGHT: string | null = null;
+const listeners = new Set<() => void>();
+function emit() { for (const l of [...listeners]) l(); }
+function setTabsState(next: TermTab[] | ((t: TermTab[]) => TermTab[])) { TABS = typeof next === 'function' ? (next as any)(TABS) : next; emit(); }
+function getSnapshot() { return { tabs: TABS, active: ACTIVE_LEFT, activeRight: ACTIVE_RIGHT }; }
+
 export function TerminalModule() {
   const activeRoot = useAppStore((s) => s.activeRoot);
   const settings = useAppStore((s) => s.settings);
-  const [tabs, setTabs] = useState<TermTab[]>([]);
-  const [active, setActive] = useState<string | null>(null);
+  const [snap, setSnap] = useState(getSnapshot());
   const [shells, setShells] = useState<ShellInfo[]>([]);
   const [shell, setShell] = useState(settings.terminalShell || 'powershell');
   const [cwd, setCwd] = useState(activeRoot);
@@ -25,48 +34,59 @@ export function TerminalModule() {
   const [search, setSearch] = useState('');
   const hostLeft = useRef<HTMLDivElement>(null);
   const hostRight = useRef<HTMLDivElement>(null);
-  const runtimes = useRef<Map<string, Runtime>>(new Map());
+
+  useEffect(() => { const l = () => setSnap(getSnapshot()); listeners.add(l); return () => { listeners.delete(l); }; }, []);
+  const { tabs, active, activeRight } = snap;
+  const setTabs = (next: TermTab[] | ((t: TermTab[]) => TermTab[])) => setTabsState(next);
+  const setActive = (id: string | null) => { ACTIVE_LEFT = id; emit(); };
+  const setActiveRight = (id: string | null) => { ACTIVE_RIGHT = id; emit(); };
 
   useEffect(() => { setCwd(activeRoot); }, [activeRoot]);
   useEffect(() => { if (isTauri()) terminalService.shells().then(setShells).catch(() => {}); }, []);
 
   const disposeRuntime = (id: string) => {
-    const rt = runtimes.current.get(id);
+    const rt = RUNTIMES.get(id);
     if (!rt) return;
     rt.disposers.forEach((d) => d());
-    rt.term.dispose();
+    try { rt.term.dispose(); } catch {}
     rt.container.remove();
-    runtimes.current.delete(id);
+    RUNTIMES.delete(id);
   };
-  useEffect(() => () => { for (const id of [...runtimes.current.keys()]) disposeRuntime(id); }, []);
 
-  const [activeRight, setActiveRight] = useState<string | null>(null);
   const fitActive = () => {
-    for (const [id, rt] of runtimes.current.entries()) {
-      const tab = tabs.find(t => t.id === id);
+    for (const [id, rt] of RUNTIMES.entries()) {
+      const tab = TABS.find(t => t.id === id);
       if (!tab) continue;
-      const isActivePane = (tab.pane === 'left' ? active : activeRight) === id;
+      const isActivePane = (tab.pane === 'left' ? ACTIVE_LEFT : ACTIVE_RIGHT) === id;
       if (isActivePane) { try { rt.fit.fit(); if (tab.sessionId && isTauri()) void terminalService.resize(tab.sessionId, rt.term.cols, rt.term.rows); } catch {} }
     }
   };
-  const activeForPane = (pane:'left'|'right') => pane === 'left' ? active : activeRight;
-  const setActiveForPane = (pane:'left'|'right', id:string|null) => pane==='left'?setActive(id):setActiveRight(id);
+  const activeForPane = (pane:'left'|'right') => pane === 'left' ? ACTIVE_LEFT : ACTIVE_RIGHT;
+  const setActiveForPane = (pane:'left'|'right', id:string|null) => { if (pane==='left') ACTIVE_LEFT = id; else ACTIVE_RIGHT = id; emit(); };
 
+  // reattach existing runtime containers on mount / pane changes
   useEffect(() => {
-    for (const [id, rt] of runtimes.current.entries()) {
+    for (const [id, rt] of RUNTIMES.entries()) {
       const tab = tabs.find(t=>t.id===id);
       if (!tab) continue;
+      const host = tab.pane === 'left' ? hostLeft.current : hostRight.current;
+      if (host && rt.container.parentElement !== host) host.appendChild(rt.container);
       rt.container.style.display = (tab.pane === 'left' ? active : activeRight) === id ? 'block' : 'none';
     }
     setTimeout(fitActive, 0);
   }, [active, activeRight, tabs, split]);
 
-  useEffect(() => { const onResize = () => fitActive(); window.addEventListener('resize', onResize); return () => window.removeEventListener('resize', onResize); }, [active, activeRight, tabs]);
+  useEffect(() => {
+    let t: number | undefined;
+    const onResize = () => { window.clearTimeout(t); t = window.setTimeout(() => fitActive(), 80); };
+    window.addEventListener('resize', onResize);
+    return () => { window.clearTimeout(t); window.removeEventListener('resize', onResize); };
+  }, [active, activeRight, tabs]);
 
   const createTab = async (chosenShell = shell, chosenCwd = cwd, pane: 'left'|'right' = 'left') => {
     const id = Math.random().toString(36).slice(2, 10);
     const tab: TermTab = { id, title: chosenShell, shell: chosenShell, cwd: chosenCwd, sessionId: null, status: 'starting', pane };
-    setTabs((t) => [...t, tab]);
+    setTabsState((t) => [...t, tab]);
     setActiveForPane(pane, id);
     const host = pane === 'left' ? hostLeft.current : hostRight.current;
     const container = document.createElement('div');
@@ -77,41 +97,41 @@ export function TerminalModule() {
     term.loadAddon(fit); term.loadAddon(new WebLinksAddon()); term.loadAddon(searchAddon);
     term.open(container); fit.fit();
     const runtime: Runtime = { term, fit, search: searchAddon, container, disposers: [] };
-    runtimes.current.set(id, runtime);
-    if (!isTauri()) { term.writeln('Byte Station terminal requires the desktop backend (Tauri + ConPTY).'); setTabs((t)=>t.map(x=>x.id===id?{...x,status:'error'}:x)); return; }
+    RUNTIMES.set(id, runtime);
+    if (!isTauri()) { term.writeln('Byte Station terminal requires the desktop backend (Tauri + ConPTY).'); setTabsState((t)=>t.map(x=>x.id===id?{...x,status:'error'}:x)); return; }
     try {
       const sessionId = await terminalService.create(chosenShell, chosenCwd);
-      setTabs((t) => t.map(x => x.id === id ? { ...x, sessionId, status: 'running' } : x));
+      setTabsState((t) => t.map(x => x.id === id ? { ...x, sessionId, status: 'running' } : x));
       const unlistenOut = await terminalService.onOutput(sessionId, (data) => term.write(data));
-      const unlistenExit = await terminalService.onExit(sessionId, () => { term.writeln('\r\n\x1b[90m[process exited]\x1b[0m'); setTabs((t)=>t.map(x=>x.id===id?{...x,status:'exited'}:x)); });
+      const unlistenExit = await terminalService.onExit(sessionId, () => { term.writeln('\r\n\x1b[90m[process exited]\x1b[0m'); setTabsState((t)=>t.map(x=>x.id===id?{...x,status:'exited'}:x)); });
       runtime.disposers.push(() => { unlistenOut(); unlistenExit(); });
       term.onData((data) => { void terminalService.write(sessionId, data); });
       term.onResize(({ cols, rows }) => { void terminalService.resize(sessionId, cols, rows); });
       await terminalService.resize(sessionId, term.cols, term.rows);
-    } catch (e) { term.writeln(`\x1b[31mFailed to start shell: ${e instanceof Error ? e.message : String(e)}\x1b[0m`); setTabs((t)=>t.map(x=>x.id===id?{...x,status:'error'}:x)); }
+    } catch (e) { term.writeln(`\x1b[31mFailed to start shell: ${e instanceof Error ? e.message : String(e)}\x1b[0m`); setTabsState((t)=>t.map(x=>x.id===id?{...x,status:'error'}:x)); }
   };
 
   const closeTab = async (id: string) => {
-    const tab = tabs.find((t) => t.id === id);
+    const tab = TABS.find((t) => t.id === id);
     if (!tab) return;
     if (tab.status === 'running' && !window.confirm('Close this terminal tab? The running shell session will be terminated.')) return;
     if (tab.sessionId && isTauri()) { try { await terminalService.kill(tab.sessionId); } catch {} }
     disposeRuntime(id);
-    const next = tabs.filter((t) => t.id !== id);
-    setTabs(next);
+    const next = TABS.filter((t) => t.id !== id);
+    setTabsState(next);
     const pane = tab.pane;
     if (activeForPane(pane) === id) setActiveForPane(pane, next.filter(t=>t.pane===pane).at(-1)?.id ?? null);
   };
 
   const restartTab = async (pane:'left'|'right') => {
-    const id = activeForPane(pane); const tab = tabs.find(t=>t.id===id); if(!tab) return;
+    const id = activeForPane(pane); const tab = TABS.find(t=>t.id===id); if(!tab) return;
     if (tab.sessionId && isTauri()) { try { await terminalService.kill(tab.sessionId); } catch {} }
-    disposeRuntime(tab.id); setTabs((t)=>t.filter(x=>x.id!==tab.id)); setTimeout(()=>{ void createTab(tab.shell, tab.cwd, pane); },0);
+    disposeRuntime(tab.id); setTabsState((t)=>t.filter(x=>x.id!==tab.id)); setTimeout(()=>{ void createTab(tab.shell, tab.cwd, pane); },0);
   };
-  const clearActive = (pane:'left'|'right') => { const id = activeForPane(pane); if(id) runtimes.current.get(id)?.term.clear(); };
-  const doSearch = (next=false) => { const id = active; if(!id || !search) return; const rt = runtimes.current.get(id); if(!rt) return; if(next) rt.search.findNext(search); else rt.search.findPrevious(search); };
+  const clearActive = (pane:'left'|'right') => { const id = activeForPane(pane); if(id) RUNTIMES.get(id)?.term.clear(); };
+  const doSearch = (next=false) => { const id = ACTIVE_LEFT; if(!id || !search) return; const rt = RUNTIMES.get(id); if(!rt) return; if(next) rt.search.findNext(search); else rt.search.findPrevious(search); };
 
-  useEffect(() => { if (activeRoot && tabs.length === 0) void createTab(shell, activeRoot, 'left'); /* eslint-disable-next-line */ }, [activeRoot]);
+  useEffect(() => { if (activeRoot && TABS.length === 0) void createTab(shell, activeRoot, 'left'); /* eslint-disable-next-line */ }, [activeRoot]);
 
   const leftTabs = tabs.filter(t=>t.pane==='left');
   const rightTabs = tabs.filter(t=>t.pane==='right');
@@ -165,7 +185,7 @@ export function TerminalModule() {
         )}
       </div>
       <div className="px-4 py-2 border-t border-sky/10 bg-white/25 text-[11px] text-ink-muted flex items-center justify-between gap-3">
-        <span className="truncate">{activeTab ? `${activeTab.shell} · ${activeTab.cwd}` : 'No active session'}</span>
+        <span className="truncate">{activeTab ? `${activeTab.shell} • ${activeTab.cwd}` : 'No active session'}</span>
         <span>{activeTab?.status ?? ''}</span>
       </div>
     </div>

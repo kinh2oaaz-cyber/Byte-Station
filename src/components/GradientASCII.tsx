@@ -447,6 +447,10 @@ export interface GradientASCIIProps {
   lightMode?: boolean;
   fontFamily?: string;
   dpr?: number;
+  maxDpr?: number;
+  maxFps?: number;
+  pauseWhenHidden?: boolean;
+  reducedMotion?: boolean;
   className?: string;
   style?: CSSProperties;
 }
@@ -475,6 +479,10 @@ const GradientASCII = ({
   lightMode = false,
   fontFamily = DEFAULT_FONT,
   dpr,
+  maxDpr = 2,
+  maxFps = 60,
+  pauseWhenHidden = true,
+  reducedMotion = false,
   className = '',
   style,
   ...rest
@@ -507,6 +515,10 @@ const GradientASCII = ({
     lightMode,
     fontFamily: fontFamily || DEFAULT_FONT,
     dpr,
+    maxDpr,
+    maxFps,
+    pauseWhenHidden,
+    reducedMotion,
   };
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -716,7 +728,7 @@ const GradientASCII = ({
       const s = settingsRef.current;
       view.width = Math.max(1, container.clientWidth);
       view.height = Math.max(1, container.clientHeight);
-      view.ratio = Math.min(s.dpr || window.devicePixelRatio || 1, 2);
+      view.ratio = Math.min(s.dpr || window.devicePixelRatio || 1, s.maxDpr ?? 2);
       canvas.width = Math.max(1, Math.round(view.width * view.ratio));
       canvas.height = Math.max(1, Math.round(view.height * view.ratio));
       sizeTarget(gl, fieldTarget, Math.max(1, Math.round(canvas.width / 2)), Math.max(1, Math.round(canvas.height / 2)));
@@ -750,13 +762,15 @@ const GradientASCII = ({
 
     const frame = (now: number) => {
       raf = 0;
-      if (disposed || !visible || document.hidden) return;
+      if (disposed || !visible || (settingsRef.current.pauseWhenHidden && document.hidden)) return;
       if (!ready) {
         if (!gl.isContextLost() && !linked()) { raf = requestAnimationFrame(frame); return; }
         if (!programs.every((item) => resolve(gl, item))) { dispose(); return; }
         ready = true;
       }
       const s = settingsRef.current;
+      const minDt = 1 / Math.max(1, s.maxFps || 60);
+      if (last && (now - last) / 1000 < minDt) { raf = requestAnimationFrame(frame); return; }
       const dt = last ? clampN((now - last) / 1000, 0.001, 0.05) : 1 / 60;
       last = now;
       if (!reduce) {
@@ -774,7 +788,7 @@ const GradientASCII = ({
     };
 
     function wake() {
-      if (!raf && !disposed && visible && !document.hidden) raf = requestAnimationFrame(frame);
+      if (!raf && !disposed && visible && !(settingsRef.current.pauseWhenHidden && document.hidden)) raf = requestAnimationFrame(frame);
     }
 
     const locate = (event: PointerEvent) => {

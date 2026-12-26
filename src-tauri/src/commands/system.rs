@@ -229,21 +229,30 @@ pub fn sys_snapshot() -> SystemSnapshot {
     }
 }
 
+static PROCS: Mutex<Option<System>> = Mutex::new(None);
+
 #[tauri::command]
 pub fn sys_processes(limit: Option<usize>) -> Vec<ProcessInfo> {
-    let mut sys = System::new_all();
+    let mut guard = PROCS.lock().unwrap();
+    let sys = guard.get_or_insert_with(System::new_all);
     sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
     let mut items: Vec<ProcessInfo> = sys.processes().iter().map(|(pid, p)| ProcessInfo {
         pid: pid.as_u32(), name: p.name().to_string_lossy().to_string(), cpu_usage: p.cpu_usage(), memory: p.memory(), status: format!("{:?}", p.status()), exe: p.exe().map(|e| e.to_string_lossy().to_string()),
     }).collect();
     items.sort_by(|a, b| b.cpu_usage.partial_cmp(&a.cpu_usage).unwrap_or(std::cmp::Ordering::Equal).then_with(|| b.memory.cmp(&a.memory)));
-    items.truncate(limit.unwrap_or(20));
+    items.truncate(limit.unwrap_or(15));
     items
 }
 
+static DETAILS: Mutex<Option<SystemDetails>> = Mutex::new(None);
+
 #[tauri::command]
 pub fn sys_details() -> SystemDetails {
-    SystemDetails { gpus: get_gpus(), battery: get_battery(), dev_tools: get_dev_tools() }
+    let mut g = DETAILS.lock().unwrap();
+    if let Some(d) = g.clone() { return d; }
+    let d = SystemDetails { gpus: get_gpus(), battery: get_battery(), dev_tools: get_dev_tools() };
+    *g = Some(d.clone());
+    d
 }
 
 #[tauri::command]

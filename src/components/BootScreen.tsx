@@ -2,12 +2,12 @@ import { AnimatePresence, motion } from 'motion/react';
 import GeneratingOrb from '@/components/ui/generating-orb';
 import ScrambleText from '@/components/ui/scramble-text';
 
-export function BootScreen({ show }: { show: boolean }) {
+export function BootScreen({ show, onDismiss }: { show: boolean; onDismiss?: () => void }) {
   return (
     <AnimatePresence>
       {show && (
         <motion.div
-          className="absolute inset-0 z-50 flex items-center justify-center"
+          className="absolute inset-0 z-50 flex items-center justify-center" onClick={onDismiss}
           initial={{ opacity: 1 }}
           exit={{ opacity: 0, scale: 1.01, filter: 'blur(10px)' }}
           transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}

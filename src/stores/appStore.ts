@@ -33,6 +33,12 @@ const defaultSettings: AppSettings = {
   terminalShell: 'powershell',
   showHiddenFiles: false,
   searchExclusions: ['node_modules', 'target', 'dist', 'build', '.git', '.next', '__pycache__'],
+  graphicsQuality: 'balanced',
+  cloudEnabled: true,
+  reducedMotion: false,
+  pauseBackgroundWhenHidden: true,
+  optimizeForIntegratedGpu: true,
+  renderResolution: 1,
 };
 
 export const useAppStore = create<AppState>((set) => ({
@@ -55,6 +61,6 @@ export const useAppStore = create<AppState>((set) => ({
   })),
   setWorkspaceReady: (workspaceReady) => set({ workspaceReady }),
   addWorkspaceRoot: (root) => set((s) => ({ workspaceRoots: s.workspaceRoots.some(r => r.path.toLowerCase() === root.path.toLowerCase()) ? s.workspaceRoots : [...s.workspaceRoots, root] })),
-  updateSettings: (patch) => set((s) => ({ settings: { ...s.settings, ...patch } })),
+  updateSettings: (patch) => set((s) => ({ settings: { ...defaultSettings, ...s.settings, ...patch } })),
   setStatus: (statusMessage) => set({ statusMessage }),
 }));
