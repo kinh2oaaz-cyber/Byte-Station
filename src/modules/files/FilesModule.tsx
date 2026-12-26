@@ -30,10 +30,11 @@ export function FilesModule() {
   const [selected, setSelected] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ path: string; content: string } | null>(null);
   const [filter, setFilter] = useState('');
+  const [limit, setLimit] = useState(400);
 
   useEffect(() => { if(activeRoot) setPath(activeRoot); }, [activeRoot]);
 
-  const load = useCallback(async (target: string) => {
+  const load = useCallback(async (target: string) => { setLimit(400);
     setLoading(true);
     setError(null);
     setSelected(null);
@@ -64,11 +65,12 @@ export function FilesModule() {
     return crumbs;
   }, [path]);
 
-  const filtered = useMemo(() => {
+  const filteredAll = useMemo(() => {
     const q = filter.trim().toLowerCase();
     if (!q) return entries;
     return entries.filter((e) => e.name.toLowerCase().includes(q));
   }, [entries, filter]);
+  const filtered = filteredAll.slice(0, limit);
 
   const openEntry = async (entry: FileEntry) => {
     if (entry.isDir) { await load(entry.path); return; }
