@@ -1,0 +1,48 @@
+﻿# Dependencies / build
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+
+# Release artifacts (distribute via GitHub Releases, not source repo)
+release/
+*.exe
+*.msi
+*.nsis.zip
+
+# Logs / temp
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Env / local secrets
+.env
+.env.*
+!.env.example
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.example.json
+.idea/
+
+# TypeScript / tooling
+*.tsbuildinfo
+coverage/
+
+# Local app/runtime data
+*.db
+*.sqlite
+*.sqlite3
+
+# Misc
+*.local
+
+# Local agent instructions (internal)
+AGENTS.md
+# local source image package
+coding_images_package/

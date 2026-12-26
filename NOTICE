@@ -1,0 +1,56 @@
+Byte Station
+Copyright 2026 Ahnaf Alam Zarif
+
+This product is licensed under the Apache License, Version 2.0.
+See the LICENSE file for details.
+
+The Byte Station name and logo are project branding. The Apache License 2.0
+does not grant trademark rights except as permitted by that license.
+
+Third-party software
+--------------------
+Byte Station depends on third-party open-source packages. Those components
+remain under their original licenses. Key dependencies include (non-exhaustive):
+
+- Tauri / tauri-plugin-* (MIT OR Apache-2.0) - https://tauri.app/
+- React / React DOM (MIT) - https://react.dev/
+- Vite (MIT) - https://vite.dev/
+- TypeScript (Apache-2.0) - https://www.typescriptlang.org/
+- Tailwind CSS (MIT) - https://tailwindcss.com/
+- Monaco Editor / @monaco-editor/react (MIT) - https://microsoft.github.io/monaco-editor/
+- xterm.js and addons (MIT) - https://xtermjs.org/
+- Three.js (MIT) - https://threejs.org/
+- Motion (MIT) - https://motion.dev/
+- Lucide icons (ISC) - https://lucide.dev/
+- Zustand (MIT) - https://github.com/pmndrs/zustand
+- Radix/utility packages as listed in package manifests (see package-lock.json)
+- Rust crates as listed in Cargo.lock/Cargo.toml (including serde, tokio, rusqlite, sysinfo, portable-pty, etc.)
+
+For complete dependency license information, review package-lock.json,
+Cargo.lock (when generated), and each dependency's upstream license.
+
+Integrated UI component provenance (credit added; permission NOT confirmed)
+---------------------------------------------------------------------------
+The following UI components were integrated/adapted from MC2 UI (mc2ui.dev,
+creator: M. Taha / MC2 UI) component snippets provided during development:
+- src/components/ui/lamp-cord-theme-toggle.tsx (Lamp Cord Theme Toggle, MC2 UI)
+  Source: https://www.mc2ui.dev/components/lamp-cord-theme-toggle
+- src/components/ui/generating-orb.tsx and src/components/ui/generating-orb-utils/* (Generating Orb, MC2 UI)
+  Source: https://www.mc2ui.dev/components/generating-orb
+- src/components/ui/scramble-text.tsx (Scramble Text, MC2 UI)
+  Source: https://www.mc2ui.dev/components/scramble-text
+
+Credit is given to MC2 UI / M. Taha. As of 2026-12-26 audit, no explicit
+source-code license/redistribution permission was found on mc2ui.dev for these
+snippets (no terms/license page identified). These components are therefore
+marked UNKNOWN for public redistribution permission and must not be treated as
+cleared for public GitHub/binary distribution until written permission or an
+explicit compatible license is confirmed. See docs/THIRD_PARTY_LICENSES.md.
+
+Assets
+------
+- public/byte-station-logo.png / generated app icons: owner-confirmed by Ahnaf Alam Zarif (logo made by owner).
+- public/hero/*.jpg: owner stated "from react" but exact source URL/package/license is not documented.
+  Exact source/license must be documented (or images replaced with clearly licensed/owned images) before public release.
+
+No third-party component is claimed as owned by Byte Station.

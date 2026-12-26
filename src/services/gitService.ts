@@ -1,0 +1,35 @@
+﻿import { tauriInvoke } from './tauri';
+import type { GitStatus, GitCommit, GitBranchInfo, GitRemoteInfo, GitStashEntry, GitDiagnosticsInfo } from '@/types';
+
+export const gitService = {
+  status: (repoPath: string) => tauriInvoke<GitStatus>('git_status', { repoPath }),
+  log: (repoPath: string, limit = 50) => tauriInvoke<GitCommit[]>('git_log', { repoPath, limit }),
+  branches: (repoPath: string) => tauriInvoke<GitBranchInfo[]>('git_branches', { repoPath }),
+  remotes: (repoPath: string) => tauriInvoke<GitRemoteInfo[]>('git_remotes', { repoPath }),
+  diff: (repoPath: string, path: string, staged: boolean) => tauriInvoke<string>('git_diff', { repoPath, path, staged }),
+  stage: (repoPath: string, path: string) => tauriInvoke<void>('git_stage', { repoPath, path }),
+  stageAll: (repoPath: string) => tauriInvoke<void>('git_stage_all', { repoPath }),
+  unstage: (repoPath: string, path: string) => tauriInvoke<void>('git_unstage', { repoPath, path }),
+  unstageAll: (repoPath: string) => tauriInvoke<void>('git_unstage_all', { repoPath }),
+  discard: (repoPath: string, path: string) => tauriInvoke<void>('git_discard', { repoPath, path }),
+  commit: (repoPath: string, message: string) => tauriInvoke<string>('git_commit', { repoPath, message }),
+  createBranch: (repoPath: string, name: string) => tauriInvoke<void>('git_create_branch', { repoPath, name }),
+  switchBranch: (repoPath: string, name: string) => tauriInvoke<void>('git_switch_branch', { repoPath, name }),
+  fetch: (repoPath: string) => tauriInvoke<string>('git_fetch', { repoPath }),
+  pull: (repoPath: string) => tauriInvoke<string>('git_pull', { repoPath }),
+  push: (repoPath: string) => tauriInvoke<string>('git_push', { repoPath }),
+  stashList: (repoPath: string) => tauriInvoke<GitStashEntry[]>('git_stash_list', { repoPath }),
+  stashSave: (repoPath: string, message?: string) => tauriInvoke<string>('git_stash_save', { repoPath, message }),
+  stashApply: (repoPath: string, index: string) => tauriInvoke<string>('git_stash_apply', { repoPath, index }),
+  stashPop: (repoPath: string, index: string) => tauriInvoke<string>('git_stash_pop', { repoPath, index }),
+  tags: (repoPath: string) => tauriInvoke<string[]>('git_tags', { repoPath }),
+  diagnostics: (repoPath: string) => tauriInvoke<GitDiagnosticsInfo>('git_diagnostics', { repoPath }),
+  remoteAdd: (repoPath: string, name: string, url: string) => tauriInvoke<void>('git_remote_add', { repoPath, name, url }),
+  remoteRemove: (repoPath: string, name: string) => tauriInvoke<void>('git_remote_remove', { repoPath, name }),
+  tagCreate: (repoPath: string, name: string, message?: string) => tauriInvoke<void>('git_tag_create', { repoPath, name, message }),
+  tagDelete: (repoPath: string, name: string) => tauriInvoke<void>('git_tag_delete', { repoPath, name }),
+  showCommit: (repoPath: string, hash: string) => tauriInvoke<string>('git_show_commit', { repoPath, hash }),
+  deleteBranch: (repoPath: string, name: string) => tauriInvoke<void>('git_delete_branch', { repoPath, name }),
+  remoteBranches: (repoPath: string) => tauriInvoke<string[]>('git_remote_branches', { repoPath }),
+};
+
